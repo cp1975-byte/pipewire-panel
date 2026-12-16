@@ -50,3 +50,8 @@ Permanent settings are saved in one file, `~/.config/pipewire/pipewire.conf.d/90
 Delete it, or use "Delete saved defaults", to go back to the original values.
 
 This is an independent project, not affiliated with the PipeWire project.
+
+## License
+
+[MIT](LICENSE). The libraries and fonts built into the program keep their own licenses, listed in
+`THIRD-PARTY-LICENSES.txt` inside each package.

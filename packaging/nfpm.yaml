@@ -11,6 +11,7 @@ maintainer: cp1975-byte <188579074+cp1975-byte@users.noreply.github.com>
 description: |
   Window for PipeWire, the Linux sound server
   Change the buffer, the sample rate, devices, app volumes and connections.
+license: MIT
 homepage: https://github.com/cp1975-byte/pipewire-panel
 contents:
   - src: ${BIN}
@@ -28,6 +29,10 @@ contents:
       mode: 0644
   - src: dist/THIRD-PARTY-LICENSES.txt
     dst: /usr/share/doc/pipewire-panel/THIRD-PARTY-LICENSES.txt
+    file_info:
+      mode: 0644
+  - src: LICENSE
+    dst: /usr/share/licenses/pipewire-panel/LICENSE
     file_info:
       mode: 0644
 overrides:

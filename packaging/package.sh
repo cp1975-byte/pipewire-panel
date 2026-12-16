@@ -28,6 +28,7 @@ rm -rf dist/tree
 install -Dm755 "$BIN" "$tree/bin/pipewire-panel"
 install -Dm644 packaging/pipewire-panel.desktop "$tree/share/applications/pipewire-panel.desktop"
 install -Dm644 packaging/pipewire-panel.png "$tree/share/icons/hicolor/256x256/apps/pipewire-panel.png"
+install -Dm644 LICENSE "$tree/share/licenses/pipewire-panel/LICENSE"
 install -Dm644 dist/THIRD-PARTY-LICENSES.txt "$tree/share/doc/pipewire-panel/THIRD-PARTY-LICENSES.txt"
 tar -C dist/tree --owner=0 --group=0 -czf "dist/$name.tar.gz" "$name"
 
@@ -36,6 +37,7 @@ dir=dist/tree/AppDir
 install -Dm755 "$BIN" "$dir/usr/bin/pipewire-panel"
 install -Dm644 packaging/pipewire-panel.desktop "$dir/pipewire-panel.desktop"
 install -Dm644 packaging/pipewire-panel.png "$dir/pipewire-panel.png"
+install -Dm644 LICENSE "$dir/usr/share/licenses/pipewire-panel/LICENSE"
 install -Dm644 dist/THIRD-PARTY-LICENSES.txt "$dir/usr/share/doc/pipewire-panel/THIRD-PARTY-LICENSES.txt"
 ln -s usr/bin/pipewire-panel "$dir/AppRun"
 ARCH=$machine appimagetool --no-appstream "$dir" "dist/PipeWire_Panel-$VERSION-$machine.AppImage"
