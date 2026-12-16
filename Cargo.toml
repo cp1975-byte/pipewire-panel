@@ -3,7 +3,7 @@ name = "gt1000-linux-settings"
 version = "1.0.0"
 edition = "2021"
 description = "Settings panel for the GT-1000 on Linux (PipeWire / ALSA)"
-default-run = "gt1000-linux-settings"
+default-run = "painel-pipewire"
 
 [[bin]]
 name = "gt1000-linux-settings"
