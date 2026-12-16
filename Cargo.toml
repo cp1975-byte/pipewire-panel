@@ -1,17 +1,11 @@
 [package]
-name = "gt1000-linux-settings"
-version = "1.0.0"
+name = "painel-pipewire"
+version = "1.1.0"
 edition = "2021"
-description = "Settings panel for the GT-1000 on Linux (PipeWire / ALSA)"
-default-run = "painel-pipewire"
-
-[[bin]]
-name = "gt1000-linux-settings"
-path = "src/main.rs"
+description = "Uma janela para o PipeWire, o servidor de som do Linux"
 
 [dependencies]
 eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
-egui = "0.31"
 image = { version = "0.25", default-features = false, features = ["png"] }
 serde_json = "1"
 

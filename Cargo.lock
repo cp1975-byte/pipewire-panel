@@ -876,16 +876,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "gt1000-linux-settings"
-version = "1.0.0"
-dependencies = [
- "eframe",
- "egui",
- "image",
- "serde_json",
-]
-
-[[package]]
 name = "half"
 version = "2.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1714,6 +1704,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9940e65afd456f5d960fb31337ddc19f3ab0d29683527145bde9b68d6a1cf17f"
 dependencies = [
  "ttf-parser",
+]
+
+[[package]]
+name = "painel-pipewire"
+version = "1.1.0"
+dependencies = [
+ "eframe",
+ "image",
+ "serde_json",
 ]
 
 [[package]]
