@@ -1,4 +1,4 @@
-//! Painel PipeWire — a window for the PipeWire sound server itself.
+//! PipeWire Panel — a window for the PipeWire sound server itself.
 
 mod pw;
 
@@ -21,11 +21,11 @@ const RATES: [u32; 6] = [44100, 48000, 88200, 96000, 176400, 192000];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
-    Geral,
-    Aparelhos,
-    Programas,
-    Ligacoes,
-    Desempenho,
+    General,
+    Devices,
+    Apps,
+    Connections,
+    Performance,
 }
 
 struct App {
@@ -77,7 +77,7 @@ impl App {
             shot,
             shot_sent: false,
         };
-        if tab == Tab::Desempenho {
+        if tab == Tab::Performance {
             a.top = pw::top();
             a.last_top = Some(Instant::now());
         }
@@ -142,7 +142,7 @@ impl App {
             self.refresh();
         }
         if live
-            && self.tab == Tab::Desempenho
+            && self.tab == Tab::Performance
             && self.top_loading.is_none()
             && self.last_top.is_none_or(|t| t.elapsed() > Duration::from_secs(2))
         {
@@ -209,21 +209,21 @@ fn ms(samples: u32, rate: u32) -> String {
     if rate == 0 {
         return "—".into();
     }
-    format!("{:.1} ms", samples as f32 * 1000.0 / rate as f32).replace('.', ",")
+    format!("{:.1} ms", samples as f32 * 1000.0 / rate as f32)
 }
 
 fn short_rate(r: u32) -> String {
     if r % 1000 == 0 {
         format!("{}k", r / 1000)
     } else {
-        format!("{},{}k", r / 1000, (r % 1000) / 100)
+        format!("{}.{}k", r / 1000, (r % 1000) / 100)
     }
 }
 
 fn combo_auto(ui: &mut egui::Ui, id: &str, v: &mut u32, opts: &[u32], unit: &str) {
-    let t = if *v == 0 { "Automático".to_string() } else { format!("{v} {unit}") };
+    let t = if *v == 0 { "Automatic".to_string() } else { format!("{v} {unit}") };
     egui::ComboBox::from_id_salt(id).selected_text(t).width(160.0).show_ui(ui, |ui| {
-        ui.selectable_value(v, 0, "Automático");
+        ui.selectable_value(v, 0, "Automatic");
         for o in opts {
             ui.selectable_value(v, *o, format!("{o} {unit}"));
         }
@@ -240,7 +240,7 @@ fn combo_fixed(ui: &mut egui::Ui, id: &str, v: &mut u32, opts: &[u32], unit: &st
 
 fn combo_text(ui: &mut egui::Ui, id: &str, v: &mut String, opts: &[String], width: f32) -> bool {
     let before = v.clone();
-    let shown = if v.is_empty() { "— escolher —".to_string() } else { v.clone() };
+    let shown = if v.is_empty() { "— choose —".to_string() } else { v.clone() };
     egui::ComboBox::from_id_salt(id).selected_text(shown).width(width).show_ui(ui, |ui| {
         for o in opts {
             ui.selectable_value(v, o.clone(), o);
@@ -266,36 +266,36 @@ fn forget_if_gone(choice: &mut String, ports: &[String], is_node: bool) {
 // ---------- tabs ----------
 
 impl App {
-    fn tab_geral(&mut self, ui: &mut egui::Ui) {
+    fn tab_general(&mut self, ui: &mut egui::Ui) {
         let s = self.snap.clone();
-        card(ui, "Servidor de som", |ui| {
+        card(ui, "Sound server", |ui| {
             for (name, up) in &s.services {
                 ui.horizontal(|ui| {
                     key(ui, name);
                     dot(ui, if *up { OK } else { BAD });
-                    ui.label(RichText::new(if *up { "a funcionar" } else { "parado" }).color(if *up { OK } else { BAD }));
+                    ui.label(RichText::new(if *up { "running" } else { "stopped" }).color(if *up { OK } else { BAD }));
                 });
             }
             if !s.version.is_empty() {
-                kv(ui, "Versão do PipeWire", s.version.replace("Linked with ", ""));
+                kv(ui, "PipeWire version", s.version.replace("Linked with ", ""));
             }
             if !s.wp_version.is_empty() {
-                kv(ui, "Versão do WirePlumber", s.wp_version.replace("Linked with ", ""));
+                kv(ui, "WirePlumber version", s.wp_version.replace("Linked with ", ""));
             }
             ui.add_space(4.0);
-            if ui.button("Reiniciar o PipeWire").clicked() {
+            if ui.button("Restart PipeWire").clicked() {
                 self.confirm_restart = true;
             }
             if self.confirm_restart {
                 egui::Frame::new().fill(Color32::from_rgb(0xFF, 0xF4, 0xE5)).corner_radius(6).inner_margin(8).show(ui, |ui| {
-                    ui.label(RichText::new("O som pára por um instante e as ligações feitas à mão perdem-se. Continuar?").color(INK));
+                    ui.label(RichText::new("Sound stops for a moment and connections made by hand are lost. Continue?").color(INK));
                     ui.horizontal(|ui| {
-                        if ui.button("Sim, reiniciar").clicked() {
+                        if ui.button("Yes, restart").clicked() {
                             self.confirm_restart = false;
                             let r = pw::restart();
-                            self.say(r, "A reiniciar o PipeWire…");
+                            self.say(r, "Restarting PipeWire…");
                         }
-                        if ui.button("Cancelar").clicked() {
+                        if ui.button("Cancel").clicked() {
                             self.confirm_restart = false;
                         }
                     });
@@ -308,61 +308,61 @@ impl App {
             0 => s.num("clock.quantum"),
             v => v,
         };
-        card(ui, "Em uso agora", |ui| {
-            kv(ui, "Frequência", format!("{rate} Hz"));
+        card(ui, "In use now", |ui| {
+            kv(ui, "Sample rate", format!("{rate} Hz"));
             ui.horizontal(|ui| {
                 key(ui, "Buffer");
-                ui.label(RichText::new(format!("{q} amostras")).color(INK));
+                ui.label(RichText::new(format!("{q} samples")).color(INK));
                 ui.label(RichText::new(format!("≈ {}", ms(q, rate))).color(ACCENT).strong());
             });
-            kv(ui, "Limites do buffer", format!("{} a {} amostras", s.num("clock.min-quantum"), s.num("clock.max-quantum")));
-            kv(ui, "Frequências permitidas", s.settings.get("clock.allowed-rates").cloned().unwrap_or("—".into()));
+            kv(ui, "Buffer limits", format!("{} to {} samples", s.num("clock.min-quantum"), s.num("clock.max-quantum")));
+            kv(ui, "Allowed sample rates", s.settings.get("clock.allowed-rates").cloned().unwrap_or("—".into()));
             let fq = s.num("clock.force-quantum");
             let fr = s.num("clock.force-rate");
             if fq > 0 || fr > 0 {
-                kv(ui, "Fixado à mão", RichText::new(format!(
+                kv(ui, "Set by hand", RichText::new(format!(
                     "{}{}",
                     if fq > 0 { format!("buffer {fq} ") } else { String::new() },
-                    if fr > 0 { format!("frequência {fr} Hz") } else { String::new() }
+                    if fr > 0 { format!("sample rate {fr} Hz") } else { String::new() }
                 )).color(WARN));
             }
         });
 
-        card(ui, "Mudar já (até reiniciar o computador)", |ui| {
+        card(ui, "Change now (until the computer restarts)", |ui| {
             ui.horizontal(|ui| {
                 key(ui, "Buffer");
-                combo_auto(ui, "nq", &mut self.now_q, &QUANTA, "amostras");
+                combo_auto(ui, "nq", &mut self.now_q, &QUANTA, "samples");
                 if self.now_q > 0 {
                     ui.label(RichText::new(format!("≈ {}", ms(self.now_q, if self.now_r > 0 { self.now_r } else { rate }))).color(MUTED));
                 }
             });
             ui.horizontal(|ui| {
-                key(ui, "Frequência");
+                key(ui, "Sample rate");
                 combo_auto(ui, "nr", &mut self.now_r, &RATES, "Hz");
             });
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if primary(ui, "Aplicar agora", s.ok) {
+                if primary(ui, "Apply now", s.ok) {
                     let r = pw::force_quantum(self.now_q).and(pw::force_rate(self.now_r));
-                    self.say(r, "Aplicado. Vale até reiniciar o computador.");
+                    self.say(r, "Applied. It lasts until the computer restarts.");
                 }
-                if ui.add_enabled(s.ok, egui::Button::new("Automático")).clicked() {
+                if ui.add_enabled(s.ok, egui::Button::new("Automatic")).clicked() {
                     self.now_q = 0;
                     self.now_r = 0;
                     let r = pw::force_quantum(0).and(pw::force_rate(0));
-                    self.say(r, "O PipeWire volta a escolher sozinho.");
+                    self.say(r, "PipeWire chooses by itself again.");
                 }
             });
-            ui.label(RichText::new("\"Automático\" deixa cada programa pedir o buffer de que precisa, dentro dos limites.").size(11.0).color(MUTED));
+            ui.label(RichText::new("\"Automatic\" lets each app ask for the buffer it needs, within the limits.").size(11.0).color(MUTED));
         });
 
-        card(ui, "Predefinições permanentes", |ui| {
-            ui.horizontal(|ui| { key(ui, "Buffer normal"); combo_fixed(ui, "dq", &mut self.def.quantum, &QUANTA, "amostras"); });
-            ui.horizontal(|ui| { key(ui, "Buffer mínimo"); combo_fixed(ui, "dmin", &mut self.def.min_quantum, &QUANTA, "amostras"); });
-            ui.horizontal(|ui| { key(ui, "Buffer máximo"); combo_fixed(ui, "dmax", &mut self.def.max_quantum, &QUANTA, "amostras"); });
-            ui.horizontal(|ui| { key(ui, "Frequência normal"); combo_fixed(ui, "dr", &mut self.def.rate, &RATES, "Hz"); });
+        card(ui, "Permanent defaults", |ui| {
+            ui.horizontal(|ui| { key(ui, "Normal buffer"); combo_fixed(ui, "dq", &mut self.def.quantum, &QUANTA, "samples"); });
+            ui.horizontal(|ui| { key(ui, "Smallest buffer"); combo_fixed(ui, "dmin", &mut self.def.min_quantum, &QUANTA, "samples"); });
+            ui.horizontal(|ui| { key(ui, "Largest buffer"); combo_fixed(ui, "dmax", &mut self.def.max_quantum, &QUANTA, "samples"); });
+            ui.horizontal(|ui| { key(ui, "Normal sample rate"); combo_fixed(ui, "dr", &mut self.def.rate, &RATES, "Hz"); });
             ui.horizontal_wrapped(|ui| {
-                key(ui, "Frequências permitidas");
+                key(ui, "Allowed sample rates");
                 for r in RATES {
                     let locked = r == self.def.rate;
                     let mut on = locked || self.def.allowed.contains(&r);
@@ -371,52 +371,52 @@ impl App {
                     }
                 }
             });
-            ui.label(RichText::new("Com várias frequências permitidas, o PipeWire passa para a do programa em vez de converter o som.").size(11.0).color(MUTED));
+            ui.label(RichText::new("With several rates allowed, PipeWire switches to the app's rate instead of converting the sound.").size(11.0).color(MUTED));
             let valid = self.def.min_quantum <= self.def.quantum && self.def.quantum <= self.def.max_quantum;
             if !valid {
-                ui.label(RichText::new("O buffer normal tem de ficar entre o mínimo e o máximo.").color(BAD));
+                ui.label(RichText::new("The normal buffer must be between the smallest and the largest.").color(BAD));
             }
             ui.horizontal(|ui| {
-                if primary(ui, "Guardar", valid) {
+                if primary(ui, "Save", valid) {
                     let r = pw::save_defaults(&self.def);
-                    self.say(r, "Guardado. Entra em vigor depois de reiniciar o PipeWire.");
+                    self.say(r, "Saved. It takes effect after PipeWire restarts.");
                 }
-                if ui.add_enabled(s.config_saved, egui::Button::new("Apagar o que guardei")).clicked() {
+                if ui.add_enabled(s.config_saved, egui::Button::new("Delete saved defaults")).clicked() {
                     let r = pw::delete_defaults();
-                    self.say(r, "Apagado. Depois de reiniciar o PipeWire volta aos valores de fábrica.");
+                    self.say(r, "Deleted. The original values return after PipeWire restarts.");
                 }
             });
-            kv(ui, "Estado", if s.config_saved {
-                RichText::new("há predefinições guardadas por este painel").color(OK)
+            kv(ui, "Status", if s.config_saved {
+                RichText::new("defaults saved by this panel").color(OK)
             } else {
-                RichText::new("valores de fábrica").color(MUTED)
+                RichText::new("original values").color(MUTED)
             });
         });
     }
 
     fn device_rows(&mut self, ui: &mut egui::Ui, kind: &str, list: &[pw::Device], default: &str) {
         if list.is_empty() {
-            ui.label(RichText::new("Nenhum.").color(MUTED));
+            ui.label(RichText::new("None.").color(MUTED));
         }
         for d in list {
             ui.horizontal(|ui| {
                 let is_def = d.name == default;
-                if ui.radio(is_def, "").on_hover_text("Usar como predefinido").clicked() && !is_def {
+                if ui.radio(is_def, "").on_hover_text("Use as default").clicked() && !is_def {
                     pw::set_default(kind, &d.name);
                     self.refresh();
                 }
                 let t = RichText::new(&d.label).color(INK);
                 ui.label(if is_def { t.strong() } else { t });
                 match d.state.as_str() {
-                    "RUNNING" => { ui.label(RichText::new("em uso").size(11.0).color(OK)); }
-                    "SUSPENDED" => { ui.label(RichText::new("em pausa").size(11.0).color(MUTED)); }
+                    "RUNNING" => { ui.label(RichText::new("in use").size(11.0).color(OK)); }
+                    "SUSPENDED" => { ui.label(RichText::new("idle").size(11.0).color(MUTED)); }
                     _ => {}
                 }
             });
             ui.horizontal(|ui| {
                 ui.add_space(26.0);
                 let mut m = d.mute;
-                if ui.checkbox(&mut m, "Sem som").changed() {
+                if ui.checkbox(&mut m, "Mute").changed() {
                     pw::set_mute(kind, &d.name, m);
                     self.refresh();
                 }
@@ -433,18 +433,18 @@ impl App {
         }
     }
 
-    fn tab_aparelhos(&mut self, ui: &mut egui::Ui) {
+    fn tab_devices(&mut self, ui: &mut egui::Ui) {
         let s = self.snap.clone();
-        card(ui, "Saídas", |ui| self.device_rows(ui, "sink", &s.sinks, &s.default_sink));
-        card(ui, "Entradas", |ui| self.device_rows(ui, "source", &s.sources, &s.default_source));
-        card(ui, "Placas de som e modos", |ui| {
+        card(ui, "Outputs", |ui| self.device_rows(ui, "sink", &s.sinks, &s.default_sink));
+        card(ui, "Inputs", |ui| self.device_rows(ui, "source", &s.sources, &s.default_source));
+        card(ui, "Sound cards and modes", |ui| {
             for c in &s.cards {
                 ui.horizontal(|ui| {
                     key(ui, &c.label);
                     let current = c.profiles.iter().find(|p| p.0 == c.active).map(|p| p.1.clone()).unwrap_or(c.active.clone());
                     egui::ComboBox::from_id_salt(format!("card-{}", c.name)).selected_text(current).width(300.0).show_ui(ui, |ui| {
                         for (name, label, avail) in &c.profiles {
-                            let text = if *avail { label.clone() } else { format!("{label} (indisponível)") };
+                            let text = if *avail { label.clone() } else { format!("{label} (unavailable)") };
                             if ui.selectable_label(*name == c.active, text).clicked() && *name != c.active {
                                 pw::set_profile(&c.name, name);
                                 self.refresh();
@@ -458,7 +458,7 @@ impl App {
 
     fn stream_rows(&mut self, ui: &mut egui::Ui, kind: &str, move_kind: &str, list: &[pw::Stream], devs: &[pw::Device]) {
         if list.is_empty() {
-            ui.label(RichText::new("Nenhum programa neste momento.").color(MUTED));
+            ui.label(RichText::new("No apps right now.").color(MUTED));
         }
         for st in list {
             ui.horizontal(|ui| {
@@ -474,7 +474,7 @@ impl App {
                 let id = st.index.to_string();
                 let vkey = format!("{kind}-{id}");
                 let mut m = st.mute;
-                if ui.checkbox(&mut m, "Sem som").changed() {
+                if ui.checkbox(&mut m, "Mute").changed() {
                     pw::set_mute(kind, &id, m);
                     self.refresh();
                 }
@@ -499,44 +499,44 @@ impl App {
         }
     }
 
-    fn tab_programas(&mut self, ui: &mut egui::Ui) {
+    fn tab_apps(&mut self, ui: &mut egui::Ui) {
         let s = self.snap.clone();
-        card(ui, "A tocar", |ui| self.stream_rows(ui, "sink-input", "sink-input", &s.playback, &s.sinks));
-        card(ui, "A gravar", |ui| self.stream_rows(ui, "source-output", "source-output", &s.recording, &s.sources));
+        card(ui, "Playing", |ui| self.stream_rows(ui, "sink-input", "sink-input", &s.playback, &s.sinks));
+        card(ui, "Recording", |ui| self.stream_rows(ui, "source-output", "source-output", &s.recording, &s.sources));
     }
 
-    fn tab_ligacoes(&mut self, ui: &mut egui::Ui) {
+    fn tab_connections(&mut self, ui: &mut egui::Ui) {
         let s = self.snap.clone();
         let mut out_nodes: Vec<String> = s.out_ports.iter().map(|p| node_of(p).to_string()).collect();
         out_nodes.dedup();
         let mut in_nodes: Vec<String> = s.in_ports.iter().map(|p| node_of(p).to_string()).collect();
         in_nodes.dedup();
-        card(ui, "Nova ligação", |ui| {
+        card(ui, "New connection", |ui| {
             ui.horizontal(|ui| {
-                key(ui, "De (saída)");
+                key(ui, "From (output)");
                 if combo_text(ui, "lon", &mut self.link_out_node, &out_nodes, 330.0) { self.link_out_port.clear(); }
             });
             ui.horizontal(|ui| {
-                key(ui, "Para (entrada)");
+                key(ui, "To (input)");
                 if combo_text(ui, "lin", &mut self.link_in_node, &in_nodes, 330.0) { self.link_in_port.clear(); }
             });
             let outs: Vec<String> = s.out_ports.iter().filter(|p| node_of(p) == self.link_out_node).cloned().collect();
             let ins: Vec<String> = s.in_ports.iter().filter(|p| node_of(p) == self.link_in_node).cloned().collect();
             let ready = !outs.is_empty() && !ins.is_empty();
             ui.horizontal(|ui| {
-                if primary(ui, "Ligar canal a canal", ready) {
+                if primary(ui, "Connect channel by channel", ready) {
                     let n = outs.iter().zip(ins.iter()).filter(|(o, i)| pw::link(o, i)).count();
-                    self.msg = Some((format!("{n} ligação(ões) criada(s)."), n > 0));
+                    self.msg = Some((format!("Connections made: {n}"), n > 0));
                     self.refresh();
                 }
-                ui.label(RichText::new("liga o 1.º canal ao 1.º, o 2.º ao 2.º…").size(11.0).color(MUTED));
+                ui.label(RichText::new("1st channel to 1st, 2nd to 2nd…").size(11.0).color(MUTED));
             });
-            ui.collapsing("Ligar só um canal", |ui| {
-                ui.horizontal(|ui| { key(ui, "Canal de saída"); combo_text(ui, "lop", &mut self.link_out_port, &outs, 330.0); });
-                ui.horizontal(|ui| { key(ui, "Canal de entrada"); combo_text(ui, "lip", &mut self.link_in_port, &ins, 330.0); });
-                if primary(ui, "Ligar", !self.link_out_port.is_empty() && !self.link_in_port.is_empty()) {
+            ui.collapsing("Connect a single channel", |ui| {
+                ui.horizontal(|ui| { key(ui, "Output channel"); combo_text(ui, "lop", &mut self.link_out_port, &outs, 330.0); });
+                ui.horizontal(|ui| { key(ui, "Input channel"); combo_text(ui, "lip", &mut self.link_in_port, &ins, 330.0); });
+                if primary(ui, "Connect", !self.link_out_port.is_empty() && !self.link_in_port.is_empty()) {
                     let ok = pw::link(&self.link_out_port, &self.link_in_port);
-                    self.msg = Some((if ok { "Ligado.".into() } else { "Não foi possível ligar (talvez já estejam ligados).".into() }, ok));
+                    self.msg = Some((if ok { "Connected.".into() } else { "Could not connect (they may already be connected).".into() }, ok));
                     self.refresh();
                 }
             });
@@ -546,9 +546,9 @@ impl App {
         for (o, i) in &s.links {
             groups.entry((node_of(o).to_string(), node_of(i).to_string())).or_default().push((o.clone(), i.clone()));
         }
-        card(ui, &format!("Ligações existentes ({})", s.links.len()), |ui| {
+        card(ui, &format!("Current connections ({})", s.links.len()), |ui| {
             if groups.is_empty() {
-                ui.label(RichText::new("Nenhuma ligação.").color(MUTED));
+                ui.label(RichText::new("No connections.").color(MUTED));
             }
             for ((from, to), pairs) in &groups {
                 ui.horizontal(|ui| {
@@ -556,7 +556,7 @@ impl App {
                     ui.label(RichText::new("→").monospace().color(ACCENT).strong());
                     ui.label(RichText::new(to).color(INK).strong());
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.small_button("Desligar tudo").clicked() {
+                        if ui.small_button("Disconnect all").clicked() {
                             for (o, i) in pairs { pw::unlink(o, i); }
                             self.refresh();
                         }
@@ -568,7 +568,7 @@ impl App {
                         let a = o.rsplit_once(':').map(|x| x.1).unwrap_or(o);
                         let b = i.rsplit_once(':').map(|x| x.1).unwrap_or(i);
                         ui.label(RichText::new(format!("{a}  →  {b}")).monospace().size(12.0).color(MUTED));
-                        if ui.small_button("desligar").on_hover_text("Desligar este canal").clicked() {
+                        if ui.small_button("disconnect").on_hover_text("Disconnect this channel").clicked() {
                             pw::unlink(o, i);
                             self.refresh();
                         }
@@ -579,18 +579,18 @@ impl App {
         });
     }
 
-    fn tab_desempenho(&mut self, ui: &mut egui::Ui) {
+    fn tab_performance(&mut self, ui: &mut egui::Ui) {
         let s = self.snap.clone();
         let rate = s.num("clock.rate");
-        card(ui, "Carga em tempo real", |ui| {
-            ui.label(RichText::new("Só aparecem os elementos ativos. \"Erros\" são cortes no som (xruns): se subirem, aumente o buffer.").size(11.0).color(MUTED));
+        card(ui, "Live load", |ui| {
+            ui.label(RichText::new("Only active items are shown. \"Errors\" are sound dropouts (xruns): if they rise, use a larger buffer.").size(11.0).color(MUTED));
             ui.add_space(4.0);
             if self.top.is_empty() {
-                ui.label(RichText::new(if self.top_loading.is_some() || self.last_top.is_none() { "A medir…" } else { "Nada a tocar neste momento." }).color(MUTED));
+                ui.label(RichText::new(if self.top_loading.is_some() || self.last_top.is_none() { "Measuring…" } else { "Nothing is playing right now." }).color(MUTED));
                 return;
             }
             egui::Grid::new("top").striped(true).num_columns(6).spacing([16.0, 4.0]).show(ui, |ui| {
-                for h in ["Nome", "Buffer", "Frequência", "Espera", "Ocupado", "Erros"] {
+                for h in ["Name", "Buffer", "Sample rate", "Wait", "Busy", "Errors"] {
                     ui.label(RichText::new(h).color(MUTED).strong());
                 }
                 ui.end_row();
@@ -607,9 +607,9 @@ impl App {
             });
         });
         let q = match s.num("clock.force-quantum") { 0 => s.num("clock.quantum"), v => v };
-        card(ui, "Atraso do sistema", |ui| {
-            kv(ui, "Buffer × frequência", format!("{q} amostras a {rate} Hz"));
-            kv(ui, "Atraso de um buffer", RichText::new(ms(q, rate)).color(ACCENT).strong());
+        card(ui, "System latency", |ui| {
+            kv(ui, "Buffer × sample rate", format!("{q} samples at {rate} Hz"));
+            kv(ui, "Latency of one buffer", RichText::new(ms(q, rate)).color(ACCENT).strong());
         });
     }
 }
@@ -634,8 +634,8 @@ impl eframe::App for App {
                     }).collect();
                     p.add(egui::Shape::line(pts, Stroke::new(2.0_f32, Color32::WHITE)));
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("Painel PipeWire").size(20.0).strong().color(Color32::WHITE));
-                        ui.label(RichText::new("O servidor de som do Linux, num só sítio").size(12.0).color(Color32::from_gray(170)));
+                        ui.label(RichText::new("PipeWire Panel").size(20.0).strong().color(Color32::WHITE));
+                        ui.label(RichText::new("Linux's sound server, all in one place").size(12.0).color(Color32::from_gray(170)));
                     });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let up = self.snap.ok;
@@ -644,7 +644,7 @@ impl eframe::App for App {
                                 dot(ui, if up { OK } else { BAD });
                                 let rate = self.snap.num("clock.rate");
                                 let q = match self.snap.num("clock.force-quantum") { 0 => self.snap.num("clock.quantum"), v => v };
-                                let t = if up { format!("{q} / {rate} Hz") } else { "sem resposta".into() };
+                                let t = if up { format!("{q} / {rate} Hz") } else { "no answer".into() };
                                 ui.label(RichText::new(t).color(Color32::from_gray(220)).strong());
                             });
                         });
@@ -653,11 +653,11 @@ impl eframe::App for App {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     for (t, name) in [
-                        (Tab::Geral, "Geral"),
-                        (Tab::Aparelhos, "Aparelhos"),
-                        (Tab::Programas, "Programas"),
-                        (Tab::Ligacoes, "Ligações"),
-                        (Tab::Desempenho, "Desempenho"),
+                        (Tab::General, "General"),
+                        (Tab::Devices, "Devices"),
+                        (Tab::Apps, "Apps"),
+                        (Tab::Connections, "Connections"),
+                        (Tab::Performance, "Performance"),
                     ] {
                         let on = self.tab == t;
                         let txt = RichText::new(name).size(14.0).color(if on { Color32::WHITE } else { Color32::from_gray(160) });
@@ -678,10 +678,10 @@ impl eframe::App for App {
                     ui.label(RichText::new(m).size(12.0).color(if *good { OK } else { BAD }));
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("Atualizar").clicked() {
+                    if ui.button("Refresh").clicked() {
                         self.refresh();
                     }
-                    ui.label(RichText::new(format!("Versão {}", env!("CARGO_PKG_VERSION"))).size(11.0).color(MUTED));
+                    ui.label(RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION"))).size(11.0).color(MUTED));
                 });
             });
 
@@ -690,16 +690,16 @@ impl eframe::App for App {
             .show(ctx, |ui| {
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     if !self.snap.ok {
-                        card(ui, "Sem ligação ao PipeWire", |ui| {
-                            ui.label(RichText::new("O PipeWire não respondeu. Experimente reiniciá-lo no separador Geral ou reiniciar o computador.").color(BAD));
+                        card(ui, "PipeWire is not answering", |ui| {
+                            ui.label(RichText::new("Try restarting it from the General tab, or restart the computer. The PipeWire command-line tools must be installed.").color(BAD));
                         });
                     }
                     match self.tab {
-                        Tab::Geral => self.tab_geral(ui),
-                        Tab::Aparelhos => self.tab_aparelhos(ui),
-                        Tab::Programas => self.tab_programas(ui),
-                        Tab::Ligacoes => self.tab_ligacoes(ui),
-                        Tab::Desempenho => self.tab_desempenho(ui),
+                        Tab::General => self.tab_general(ui),
+                        Tab::Devices => self.tab_devices(ui),
+                        Tab::Apps => self.tab_apps(ui),
+                        Tab::Connections => self.tab_connections(ui),
+                        Tab::Performance => self.tab_performance(ui),
                     }
                 });
             });
@@ -731,20 +731,37 @@ impl eframe::App for App {
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        println!("pipewire-panel {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!(
+            "PipeWire Panel: a window for the PipeWire sound server\n\n\
+             Usage: pipewire-panel [OPTIONS]\n\n  \
+             --tab <general|devices|apps|connections|performance>  open on this tab\n  \
+             --screenshot <file.png>  save a picture of the window and exit\n  \
+             --version                print the version"
+        );
+        return Ok(());
+    }
     let arg = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned());
     let shot = arg("--screenshot");
     let tab = match arg("--tab").as_deref() {
-        Some("aparelhos") => Tab::Aparelhos,
-        Some("programas") => Tab::Programas,
-        Some("ligacoes") => Tab::Ligacoes,
-        Some("desempenho") => Tab::Desempenho,
-        _ => Tab::Geral,
+        Some("devices") => Tab::Devices,
+        Some("apps") => Tab::Apps,
+        Some("connections") => Tab::Connections,
+        Some("performance") => Tab::Performance,
+        _ => Tab::General,
     };
     let mut vp = egui::ViewportBuilder::default()
-        .with_title("Painel PipeWire")
-        .with_app_id("painel-pipewire")
+        .with_title("PipeWire Panel")
+        .with_app_id("pipewire-panel")
         .with_inner_size([680.0, 860.0])
         .with_min_inner_size([520.0, 480.0]);
+    if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../packaging/pipewire-panel.png")) {
+        vp = vp.with_icon(icon);
+    }
     if shot.is_some() {
         vp = vp.with_active(false);
         #[cfg(target_os = "windows")]
@@ -753,7 +770,7 @@ fn main() -> eframe::Result<()> {
         }
     }
     eframe::run_native(
-        "painel-pipewire",
+        "pipewire-panel",
         eframe::NativeOptions { viewport: vp, ..Default::default() },
         Box::new(move |cc| {
             cc.egui_ctx.set_visuals(egui::Visuals::light());
@@ -768,13 +785,13 @@ mod tests {
 
     #[test]
     fn unplugged_device_is_forgotten() {
-        let with = vec!["usb-placa:capture_FL".to_string(), "interna:capture_FL".to_string()];
-        let without = vec!["interna:capture_FL".to_string()];
-        let mut node = "usb-placa".to_string();
-        let mut port = "usb-placa:capture_FL".to_string();
+        let with = vec!["usb-card:capture_FL".to_string(), "builtin:capture_FL".to_string()];
+        let without = vec!["builtin:capture_FL".to_string()];
+        let mut node = "usb-card".to_string();
+        let mut port = "usb-card:capture_FL".to_string();
         forget_if_gone(&mut node, &with, true);
         forget_if_gone(&mut port, &with, false);
-        assert_eq!((node.as_str(), port.as_str()), ("usb-placa", "usb-placa:capture_FL"));
+        assert_eq!((node.as_str(), port.as_str()), ("usb-card", "usb-card:capture_FL"));
         forget_if_gone(&mut node, &without, true);
         forget_if_gone(&mut port, &without, false);
         assert!(node.is_empty() && port.is_empty());

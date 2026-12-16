@@ -1,28 +1,52 @@
-# Painel PipeWire
+# PipeWire Panel
 
-Uma janela para o PipeWire, o servidor de som do Linux. Feita em Rust com egui.
+A window for PipeWire, the Linux sound server.
 
-- **Geral**: estado do servidor, buffer e frequência (temporários ou permanentes)
-- **Aparelhos**: volume, sem som, aparelho predefinido e modo de cada placa
-- **Programas**: volume e saída de cada programa
-- **Ligações**: ligar e desligar canais entre aparelhos
-- **Desempenho**: carga em tempo real e cortes no som (xruns)
+![The General tab](docs/screenshot.png)
 
-As interfaces de áudio USB aparecem quando estão ligadas ao computador e saem da lista
-quando são desligadas. A lista atualiza-se a cada 3 segundos.
+- **General**: server status, buffer and sample rate, for now or permanently
+- **Devices**: volume, mute, default device and the mode of each sound card
+- **Apps**: volume and output of each app
+- **Connections**: connect and disconnect channels between devices
+- **Performance**: live load and sound dropouts (xruns)
 
-## Abrir
+USB audio interfaces show up when you plug them in and leave the list when you unplug them.
 
-Precisa do Rust e de um sistema com PipeWire, com os comandos `pactl`, `pw-metadata`,
-`pw-link` e `pw-top`.
+## Install
+
+Download the file for your distribution from the [latest release](../../releases/latest).
+Pick `x86_64`/`amd64` for a normal PC, or `aarch64`/`arm64` for ARM computers.
+
+| Distribution | File | Command |
+|---|---|---|
+| Debian, Ubuntu, Linux Mint, Pop!_OS | `.deb` | `sudo apt install ./pipewire-panel_*.deb` |
+| Fedora | `.rpm` | `sudo dnf install ./pipewire-panel-*.rpm` |
+| openSUSE | `.rpm` | `sudo zypper install --allow-unsigned-rpm ./pipewire-panel-*.rpm` |
+| Arch, Manjaro, EndeavourOS | `.pkg.tar.zst` | `sudo pacman -U ./pipewire-panel-*.pkg.tar.zst` |
+| Alpine | `.apk` | `sudo apk add --allow-untrusted ./pipewire-panel_*.apk` |
+| Any other with glibc | `.AppImage` | `chmod +x PipeWire_Panel-*.AppImage`, then open it |
+| By hand | `.tar.gz` | `sudo tar -xzf pipewire-panel-*.tar.gz -C /usr/local --strip-components=1` |
+
+### What it needs
+
+- PipeWire with `pipewire-pulse`, which is what most distributions use today
+- `pw-metadata`, `pw-link` and `pw-top`, and `pactl` version 16 or newer. The packages install
+  them; with the AppImage or the `.tar.gz`, install them yourself.
+- glibc 2.28 or newer (2018), except the Alpine package
+- "Restart PipeWire" needs systemd. Everything else works without it.
+
+## Build it yourself
 
 ```sh
 cargo run --release
 ```
 
-## Estado
+The packages are made by [packages.yml](.github/workflows/packages.yml), which also installs
+each one on its distribution before a release is published.
 
-Versão inicial. A leitura do estado foi verificada no Linux Mint 22.3 com PipeWire 1.0.5.
-Os botões que mudam definições ainda não foram testados.
+## Notes
 
-Projeto independente, sem ligação ao projeto PipeWire.
+Permanent settings are saved in one file, `~/.config/pipewire/pipewire.conf.d/90-pipewire-panel.conf`.
+Delete it, or use "Delete saved defaults", to go back to the original values.
+
+This is an independent project, not affiliated with the PipeWire project.

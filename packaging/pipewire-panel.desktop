@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=PipeWire Panel
+GenericName=Sound Server Settings
+Comment=Buffer, sample rate, devices, apps and connections of the PipeWire sound server
+Exec=pipewire-panel
+Icon=pipewire-panel
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;
+Keywords=pipewire;audio;sound;buffer;latency;quantum;volume;patchbay;
+StartupWMClass=pipewire-panel

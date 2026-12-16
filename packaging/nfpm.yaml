@@ -1,0 +1,101 @@
+# Recipe for the .deb, .rpm, Arch and Alpine packages (https://nfpm.goreleaser.com).
+# packaging/package.sh sets VERSION, ARCH and BIN.
+name: pipewire-panel
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+release: "1"
+section: sound
+priority: optional
+maintainer: cp1975-byte <188579074+cp1975-byte@users.noreply.github.com>
+description: |
+  Window for PipeWire, the Linux sound server
+  Change the buffer, the sample rate, devices, app volumes and connections.
+homepage: https://github.com/cp1975-byte/pipewire-panel
+contents:
+  - src: ${BIN}
+    dst: /usr/bin/pipewire-panel
+    expand: true
+    file_info:
+      mode: 0755
+  - src: packaging/pipewire-panel.desktop
+    dst: /usr/share/applications/pipewire-panel.desktop
+    file_info:
+      mode: 0644
+  - src: packaging/pipewire-panel.png
+    dst: /usr/share/icons/hicolor/256x256/apps/pipewire-panel.png
+    file_info:
+      mode: 0644
+  - src: dist/THIRD-PARTY-LICENSES.txt
+    dst: /usr/share/doc/pipewire-panel/THIRD-PARTY-LICENSES.txt
+    file_info:
+      mode: 0644
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.28)
+      - libgcc-s1
+      - pipewire-bin
+      - pulseaudio-utils (>= 15.99)
+      - libgl1
+      - libegl1
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - libx11-6
+      - libx11-xcb1
+      - libxcursor1
+      - libxi6
+      - libwayland-client0
+      - libwayland-cursor0
+      - libwayland-egl1
+  rpm:
+    # Files and libraries instead of package names: those differ between Fedora and openSUSE.
+    depends:
+      - /usr/bin/pw-metadata
+      - /usr/bin/pw-link
+      - /usr/bin/pw-top
+      - /usr/bin/pactl
+      - libc.so.6(GLIBC_2.28)(64bit)
+      - libgcc_s.so.1()(64bit)
+      - libGL.so.1()(64bit)
+      - libEGL.so.1()(64bit)
+      - libxkbcommon.so.0()(64bit)
+      - libxkbcommon-x11.so.0()(64bit)
+      - libX11.so.6()(64bit)
+      - libX11-xcb.so.1()(64bit)
+      - libXcursor.so.1()(64bit)
+      - libXi.so.6()(64bit)
+      - libwayland-client.so.0()(64bit)
+      - libwayland-cursor.so.0()(64bit)
+      - libwayland-egl.so.1()(64bit)
+  archlinux:
+    depends:
+      - glibc
+      - gcc-libs
+      - pipewire
+      - libpulse
+      - libglvnd
+      - libxkbcommon
+      - libxkbcommon-x11
+      - libx11
+      - libxcursor
+      - libxi
+      - wayland
+  apk:
+    depends:
+      - cmd:pw-metadata
+      - cmd:pw-link
+      - cmd:pw-top
+      - cmd:pactl
+      - so:libgcc_s.so.1
+      - so:libGL.so.1
+      - so:libEGL.so.1
+      - so:libxkbcommon.so.0
+      - so:libxkbcommon-x11.so.0
+      - so:libX11.so.6
+      - so:libX11-xcb.so.1
+      - so:libXcursor.so.1
+      - so:libXi.so.6
+      - so:libwayland-client.so.0
+      - so:libwayland-cursor.so.0
+      - so:libwayland-egl.so.1

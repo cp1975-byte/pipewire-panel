@@ -1,0 +1,102 @@
+# Builds the packages, installs each one on the distribution it is for, and publishes
+# them as a release when a version tag (v1.2.0) is pushed.
+name: Packages
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NFPM: 2.49.2
+  APPIMAGETOOL: 1.9.1
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq pipewire pipewire-pulse wireplumber pulseaudio-utils dbus >/dev/null
+      - run: cargo test --locked
+      - run: packaging/test-live.sh
+
+  build:
+    strategy:
+      matrix:
+        include:
+          - { arch: x86_64, nfpm: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, nfpm: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker run --rm -v "$PWD:/src" almalinux:8 /src/packaging/build.sh glibc
+      - run: docker run --rm -v "$PWD:/src" rust:alpine /src/packaging/build.sh musl
+      - name: Get the packaging tools
+        run: |
+          mkdir -p "$HOME/tools" && cd "$HOME/tools"
+          curl -sSfL "https://github.com/goreleaser/nfpm/releases/download/v$NFPM/nfpm_${NFPM}_Linux_${{ matrix.nfpm }}.tar.gz" | tar xz nfpm
+          curl -sSfLo appimagetool "https://github.com/AppImage/appimagetool/releases/download/$APPIMAGETOOL/appimagetool-${{ matrix.arch }}.AppImage"
+          chmod +x appimagetool
+          echo "$HOME/tools" >> "$GITHUB_PATH"
+      - run: sudo chown -R "$USER" dist target && packaging/package.sh
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ matrix.arch }}
+          path: |
+            dist/*.deb
+            dist/*.rpm
+            dist/*.pkg.tar.zst
+            dist/*.apk
+            dist/*.AppImage
+            dist/*.tar.gz
+
+  install:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, image: "ubuntu:22.04" }
+          - { arch: x86_64, image: "ubuntu:24.04" }
+          - { arch: x86_64, image: "debian:12" }
+          - { arch: x86_64, image: "debian:13" }
+          - { arch: x86_64, image: "fedora:latest" }
+          - { arch: x86_64, image: "opensuse/tumbleweed" }
+          - { arch: x86_64, image: "archlinux:latest" }
+          - { arch: x86_64, image: "alpine:latest" }
+          - { arch: x86_64, image: "ubuntu:22.04", mode: appimage }
+          - { arch: aarch64, image: "debian:13" }
+          - { arch: aarch64, image: "fedora:latest" }
+          - { arch: aarch64, image: "alpine:latest" }
+    name: install on ${{ matrix.image }} ${{ matrix.arch }} ${{ matrix.mode }}
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages-${{ matrix.arch }}
+          path: dist
+      - run: docker run --rm -v "$PWD:/src" "${{ matrix.image }}" /src/packaging/test-install.sh ${{ matrix.mode }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, install]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - run: |
+          cd dist
+          sha256sum * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "PipeWire Panel ${GITHUB_REF_NAME#v}" --notes-file ../packaging/release-notes.md *
+        env:
+          GH_TOKEN: ${{ github.token }}

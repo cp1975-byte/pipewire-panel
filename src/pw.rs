@@ -12,6 +12,11 @@ use std::time::{Duration, Instant};
 pub fn run_t(program: &str, args: &[&str], secs: u64) -> Option<String> {
     let mut child = Command::new(program)
         .args(args)
+        // English messages and "." decimals, whatever the system language is.
+        .env_remove("LC_ALL")
+        .env("LC_MESSAGES", "C")
+        .env("LC_NUMERIC", "C")
+        .env("LANGUAGE", "C")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -199,7 +204,7 @@ fn streams(kind: &str, device_key: &str) -> Vec<Stream> {
         .filter_map(|d| {
             let app = prop(d, "application.name")
                 .or_else(|| prop(d, "node.name"))
-                .unwrap_or_else(|| "Programa".into());
+                .unwrap_or_else(|| "App".into());
             // Skip the internal half of loopbacks and remaps.
             if prop(d, "node.virtual").is_some() || app.starts_with("output.") || app.starts_with("input.") {
                 return None;
@@ -218,18 +223,31 @@ fn streams(kind: &str, device_key: &str) -> Vec<Stream> {
 
 fn pretty_profile(name: &str) -> String {
     if name == "off" {
-        return "Desligado".into();
+        return "Off".into();
+    }
+    if name == "pro-audio" {
+        return "Pro Audio".into();
     }
     name.split('+')
         .map(|p| {
             let (dir, kind) = p.split_once(':').unwrap_or(("", p));
+            let words: Vec<String> = kind
+                .split('-')
+                .filter(|w| !matches!(*w, "output" | "input"))
+                .map(|w| match w {
+                    "hdmi" | "iec958" => w.to_uppercase(),
+                    _ => {
+                        let mut c = w.chars();
+                        c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+                    }
+                })
+                .collect();
             let dir = match dir {
-                "output" => "Saída",
-                "input" => "Entrada",
-                "pro-audio" => "Pro Audio",
-                _ => dir,
+                "output" => "Output",
+                "input" => "Input",
+                _ => "",
             };
-            format!("{dir} {}", kind.replace('-', " "))
+            format!("{} {dir}", words.join(" ")).trim().to_string()
         })
         .collect::<Vec<_>>()
         .join(" + ")
@@ -244,7 +262,8 @@ fn cards() -> Vec<Card> {
                     .iter()
                     .map(|(k, p)| {
                         let mut label = s(p, "description");
-                        if label.is_empty() || label == "(null)" {
+                        // Descriptions come in the system's language; build the common ones here.
+                        if label.is_empty() || label == "(null)" || k.contains(':') || k == "off" || k == "pro-audio" {
                             label = pretty_profile(k);
                         }
                         (
@@ -313,15 +332,25 @@ fn last_line(s: Option<String>) -> String {
         .to_string()
 }
 
+/// Names of the running programs. Works with and without systemd.
+fn process_names() -> Vec<String> {
+    let Ok(dir) = fs::read_dir("/proc") else {
+        return vec![];
+    };
+    dir.flatten()
+        .filter(|e| e.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit()))
+        .filter_map(|e| fs::read_to_string(e.path().join("comm")).ok())
+        .map(|c| c.trim().to_string())
+        .collect()
+}
+
 pub fn probe() -> Snapshot {
     let settings = settings();
+    let running = process_names();
     let services = ["pipewire", "pipewire-pulse", "wireplumber"]
         .iter()
         .map(|s| {
-            let ok = run("systemctl", &["--user", "is-active", s])
-                .map(|o| o.trim() == "active")
-                .unwrap_or(false);
-            (s.to_string(), ok)
+            (s.to_string(), running.iter().any(|r| r == s))
         })
         .collect();
     Snapshot {
@@ -394,7 +423,7 @@ fn set_meta(key: &str, value: u32) -> Result<(), String> {
     let v = value.to_string();
     run("pw-metadata", &["-n", "settings", "0", key, &v])
         .map(|_| ())
-        .ok_or_else(|| format!("O PipeWire não aceitou {key} = {v}."))
+        .ok_or_else(|| format!("PipeWire did not accept {key} = {v}."))
 }
 
 pub fn force_quantum(q: u32) -> Result<(), String> {
@@ -435,7 +464,7 @@ pub fn parse_rates(s: &str) -> Vec<u32> {
 
 pub fn config_path() -> Option<std::path::PathBuf> {
     let home = std::env::var_os("HOME")?;
-    Some(std::path::PathBuf::from(home).join(".config/pipewire/pipewire.conf.d/90-painel-pipewire.conf"))
+    Some(std::path::PathBuf::from(home).join(".config/pipewire/pipewire.conf.d/90-pipewire-panel.conf"))
 }
 
 #[derive(Clone, Debug)]
@@ -448,7 +477,7 @@ pub struct Defaults {
 }
 
 pub fn save_defaults(d: &Defaults) -> Result<(), String> {
-    let path = config_path().ok_or("Não encontrei a pasta pessoal.")?;
+    let path = config_path().ok_or("Could not find your home folder.")?;
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
@@ -460,7 +489,7 @@ pub fn save_defaults(d: &Defaults) -> Result<(), String> {
     allowed.dedup();
     let list: Vec<String> = allowed.iter().map(u32::to_string).collect();
     let text = format!(
-        "# Criado pelo Painel PipeWire. Apague este ficheiro para voltar ao normal.\n\
+        "# Created by PipeWire Panel. Delete this file to go back to the original values.\n\
          context.properties = {{\n    \
          default.clock.rate          = {}\n    \
          default.clock.allowed-rates = [ {} ]\n    \
@@ -492,5 +521,107 @@ pub fn restart() -> Result<(), String> {
         .stderr(Stdio::null())
         .spawn()
         .map(|_| ())
-        .map_err(|e| e.to_string())
+        .map_err(|_| "This system does not use systemd: log out and back in to restart PipeWire.".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn profile_names_are_readable() {
+        assert_eq!(pretty_profile("off"), "Off");
+        assert_eq!(pretty_profile("output:hdmi-stereo"), "HDMI Stereo Output");
+        assert_eq!(
+            pretty_profile("output:analog-stereo+input:analog-stereo"),
+            "Analog Stereo Output + Analog Stereo Input"
+        );
+        assert_eq!(
+            pretty_profile("output:multichannel-output+input:multichannel-input"),
+            "Multichannel Output + Multichannel Input"
+        );
+    }
+
+    fn eventually(what: &str, check: impl Fn(&Snapshot) -> bool) {
+        for _ in 0..40 {
+            if check(&probe()) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        panic!("did not happen: {what}\n{:#?}", probe());
+    }
+
+    /// Changes the sound settings for real, so it only runs in the disposable PipeWire
+    /// started by packaging/test-live.sh, with two null outputs: panel_a and panel_b.
+    #[test]
+    #[ignore]
+    fn live_actions() {
+        let sink = |s: &Snapshot, n: &str| s.sinks.iter().find(|d| d.name == n).cloned();
+        eventually("both test outputs are listed", |s| sink(s, "panel_a").is_some() && sink(s, "panel_b").is_some());
+        assert!(probe().services.iter().all(|x| x.1), "services: {:?}", probe().services);
+
+        force_quantum(256).unwrap();
+        force_rate(96000).unwrap();
+        eventually("buffer and rate fixed", |s| s.num("clock.force-quantum") == 256 && s.num("clock.force-rate") == 96000);
+        force_quantum(0).unwrap();
+        force_rate(0).unwrap();
+        eventually("buffer and rate automatic", |s| s.num("clock.force-quantum") == 0 && s.num("clock.force-rate") == 0);
+
+        set_volume("sink", "panel_a", 40.0);
+        set_mute("sink", "panel_a", true);
+        eventually("volume and mute", |s| sink(s, "panel_a").is_some_and(|d| d.mute && (d.volume - 40.0).abs() < 1.5));
+        set_mute("sink", "panel_a", false);
+        for name in ["panel_a", "panel_b"] {
+            set_default("sink", name);
+            eventually("default output", |s| s.default_sink == name);
+        }
+
+        let (o, i) = ("panel_a:monitor_FL", "panel_b:playback_FL");
+        let linked = |s: &Snapshot| s.links.iter().any(|(a, b)| a == o && b == i);
+        assert!(link(o, i));
+        eventually("connected", linked);
+        assert!(unlink(o, i));
+        eventually("disconnected", |s| !linked(s));
+
+        let mut player = Command::new("pacat")
+            .args(["--playback", "--raw", "--device=panel_a", "/dev/zero"])
+            .spawn()
+            .unwrap();
+        let on = |s: &Snapshot, n: &str| {
+            let dev = sink(s, n).map(|d| d.index);
+            s.playback.iter().find(|p| Some(p.device) == dev).cloned()
+        };
+        eventually("app is listed on panel_a", |s| on(s, "panel_a").is_some());
+        let index = on(&probe(), "panel_a").unwrap().index;
+        set_volume("sink-input", &index.to_string(), 30.0);
+        eventually("app volume", |s| on(s, "panel_a").is_some_and(|p| (p.volume - 30.0).abs() < 1.5));
+        move_stream("sink-input", index, "panel_b");
+        eventually("app moved to panel_b", |s| on(s, "panel_b").is_some());
+        let rows = top();
+        let _ = player.kill();
+        let _ = player.wait();
+        assert!(rows.iter().any(|r| r.name.contains("panel_b")), "{rows:#?}");
+
+        run("pactl", &["unload-module", "module-null-sink"]);
+        eventually("unplugged outputs disappear", |s| sink(s, "panel_a").is_none() && sink(s, "panel_b").is_none());
+
+        save_defaults(&Defaults { rate: 44100, allowed: vec![48000], quantum: 512, min_quantum: 64, max_quantum: 4096 }).unwrap();
+        assert!(probe().config_saved);
+    }
+
+    /// Runs after PipeWire was restarted with the settings saved by `live_actions`.
+    #[test]
+    #[ignore]
+    fn live_saved_defaults() {
+        eventually("saved defaults are in use", |s| {
+            s.num("clock.rate") == 44100
+                && s.num("clock.quantum") == 512
+                && s.num("clock.min-quantum") == 64
+                && s.num("clock.max-quantum") == 4096
+                && parse_rates(s.settings.get("clock.allowed-rates").map_or("", |v| v)) == [44100, 48000]
+        });
+        delete_defaults().unwrap();
+        assert!(!probe().config_saved);
+    }
 }
