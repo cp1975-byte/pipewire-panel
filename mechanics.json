@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "values": [
+    {"name": "usb vendor id", "group": "device", "value": "0582", "source": "RDIF1202.INF USB\\VID_0582&PID_0217"},
+    {"name": "usb product id", "group": "device", "value": "0217", "source": "RDIF1202.INF USB\\VID_0582&PID_0217"},
+    {"name": "audio device 1", "group": "device", "value": "MAIN (GT-1000)", "source": "RDIF1202.INF WDM.Wv1.szPname"},
+    {"name": "audio device 2", "group": "device", "value": "DRY (GT-1000)", "source": "RDIF1202.INF WDM.Wv2.szPname"},
+    {"name": "audio device 3", "group": "device", "value": "SUB (GT-1000)", "source": "RDIF1202.INF WDM.Wv3.szPname"},
+    {"name": "midi port 1", "group": "device", "value": "GT-1000", "source": "RDIF1202.INF WDM.Md1.szPname"},
+    {"name": "midi port 2", "group": "device", "value": "GT-1000 DAW CTRL", "source": "RDIF1202.INF WDM.Md2.szPname"},
+    {"name": "MAIN usb channels", "group": "device", "value": "1-2", "estimated": true},
+    {"name": "DRY usb channels", "group": "device", "value": "3-4", "estimated": true},
+    {"name": "SUB usb channels", "group": "device", "value": "5-6", "estimated": true},
+    {"name": "candidate sample rates", "group": "sample rate", "value": "44100,48000,88200,96000,176400,192000,352800", "source": "data 0x140241258 read by function 0x140007380"},
+    {"name": "sample rate label format", "group": "sample rate", "value": "%6d Hz", "source": "function 0x140007380"},
+    {"name": "only supported rates listed", "group": "sample rate", "value": true, "source": "function 0x140007380 (IOCTL 0x22232c per rate)"},
+    {"name": "buffer slider positions", "group": "buffer", "value": 10, "unit": "positions", "source": "function 0x140004880 (clamp 0..9)"},
+    {"name": "buffer default position", "group": "buffer", "value": 6, "unit": "from left", "source": "function 0x140006890 (marker 0x425 at tick 5) + readme"},
+    {"name": "buffer sizes 44.1/48 kHz", "group": "buffer", "value": "48,48,64,96,128,256,384,512,1024,2048", "unit": "samples", "source": "data 0x1402411b8"},
+    {"name": "buffer sizes 88.2/96 kHz", "group": "buffer", "value": "96,96,128,192,256,512,768,1024,2048,4096", "unit": "samples", "source": "data 0x1402411e0"},
+    {"name": "buffer sizes 176.4/192 kHz", "group": "buffer", "value": "192,192,256,384,512,1024,1536,2048,4096,8192", "unit": "samples", "source": "data 0x140241208"},
+    {"name": "buffer sizes 352.8/384 kHz", "group": "buffer", "value": "384,384,512,768,1024,2048,3072,4096,8192,16384", "unit": "samples", "source": "data 0x140241230"},
+    {"name": "buffer label format", "group": "buffer", "value": "%5d samples (%6d Hz)", "source": "RDDP1202.EXE string table 0x1402c301c"},
+    {"name": "buffer sizes overridden by driver at run time", "group": "buffer", "value": false, "estimated": true},
+    {"name": "match system rate to device", "group": "sample rate", "value": "check box, off by default", "estimated": true}
+  ]
+}
